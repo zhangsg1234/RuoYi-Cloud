@@ -1,0 +1,66 @@
+services:
+  ruoyi-dev-ci:
+    image: rockylinux/rockylinux:10-ubi
+    stdin_open: true
+    tty: true
+  ruoyi-nacos:
+    image: nacos/nacos-server
+    env_file:
+    - ./nacos-env/nacos-standalone-mysql.env
+    volumes:
+    - nacos-data:/home/nacos/logs
+    ports:
+    - "8848:8848"
+    - "9848:9848"
+    - "8080:8080"
+    depends_on:
+     ruoyi-mysql:
+        condition: service_healthy
+    restart: always
+  ruoyi-mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql-init.d/:/docker-entrypoint-initdb.d/
+    command:
+      --default-authentication-plugin=mysql_native_password
+      --innodb-file-per-table=1
+      --character-set-server=utf8mb4
+      --collation-server=utf8mb4_unicode_ci
+      --default-time-zone=+8:00
+      --lower-case-table-names=1
+    environment:
+      MYSQL_DATABASE: 'ry-cloud'
+      MYSQL_ROOT_PASSWORD: password
+    healthcheck:
+      test: [ "CMD", "mysqladmin" ,"ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 10s
+      retries: 10
+  ruoyi-redis:
+    image: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    command: redis-server
+  ruoyi-minio:
+    image: minio/minio:latest
+    environment:
+      - MINIO_ROOT_USER=minio
+      - MINIO_ROOT_PASSWORD=minio123
+    ports:
+      - "9000:9000"  # MinIO API
+      - "9001:9001"  # MinIO Web 控制台
+    volumes:
+      - minio-data:/data  # 持久化数据存储
+    command: server /data   --console-address ":9001" # 设置 MinIO 使用 /data 作为存储路径
+    restart: always
+
+volumes:
+  nacos-data:
+  mysql-data:
+  redis-data:
+  minio-data:
